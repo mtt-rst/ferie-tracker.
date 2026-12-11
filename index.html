@@ -256,15 +256,16 @@ function refreshForecast(){
   const low=Math.min(0,...items.map(value)),high=Math.max(0,...items.map(value)),span=Math.max(1,high-low),zero=-low/span*100;
   $('forecastChart').innerHTML=items.map(m=>{
     const v=value(m),edge=(v-low)/span*100,w=Math.abs(edge-zero),left=Math.min(edge,zero);
-    const planned=data.moves.filter(x=>x.category==='PAR'&&x.type==='used'&&x.date>now&&x.date.startsWith(m.key)&&x.date>=data.settings.startDate).reduce((a,x)=>a+ +x.hours,0);
-    const used=Math.max(0,m.parUsedHours-planned);
-    const moves=monthMoves(m.key), closures=monthClosures(m.key);
-    const otherMoves=moves.filter(x=>x.category!=='PAR'||x.type!=='used').length;
-    const events=[used>0?`${amount(used)} PAR usati`:null,planned>0?`${amount(planned)} PAR programmati`:null,closures.length?`${closures.length} ${closures.length===1?'chiusura':'chiusure'}`:null,otherMoves?`${otherMoves} ${otherMoves===1?'altro movimento':'altri movimenti'}`:null].filter(Boolean);
+    const moves=monthMoves(m.key).filter(x=>x.category===forecastType);
+    const closures=par?[]:monthClosures(m.key);
+    const planned=par?moves.filter(x=>x.type==='used'&&x.date>now&&x.date>=data.settings.startDate).reduce((a,x)=>a+ +x.hours,0):0;
+    const used=par?Math.max(0,m.parUsedHours-planned):0;
+    const otherMoves=moves.filter(x=>!par||x.type!=='used'||x.date<data.settings.startDate).length;
+    const events=[used>0?`${amount(used)} PAR usati`:null,planned>0?`${amount(planned)} PAR programmati`:null,closures.length?`${closures.length} ${closures.length===1?'chiusura':'chiusure'}`:null,otherMoves?`${otherMoves} ${otherMoves===1?'movimento':'movimenti'}`:null].filter(Boolean);
     const event=events.length?`<div class="forecast-event">${events.join(' · ')}</div>`:'';
     const main=`<div class="forecast-main"><span class="forecast-month">${m.label}</span><div class="forecast-track" aria-hidden="true"><div class="forecast-fill" style="left:${left}%;width:${w}%;background:${tone(v)}"></div>${low<0?`<span class="forecast-zero" style="left:${zero}%"></span>`:''}</div><span class="forecast-value" style="color:${tone(v)}">${amount(v)}</span>${moves.length||closures.length?'<span class="forecast-chevron" aria-hidden="true">›</span>':''}</div>`;
     if(!moves.length&&!closures.length)return `<div class="forecast-row">${main}</div>`;
-    return `<details class="forecast-row" data-month="${m.key}" ${expandedMonths.has(m.key)?'open':''}><summary aria-label="${m.fullLabel}: ${amount(v)}, ${moves.length} movimenti e ${closures.length} chiusure">${main}${event}</summary><div class="month-events">${monthEventsHTML(moves,closures)}</div></details>`;
+    return `<details class="forecast-row" data-month="${m.key}" ${expandedMonths.has(m.key)?'open':''}><summary aria-label="${m.fullLabel}: ${amount(v)}, ${moves.length} ${moves.length===1?'movimento':'movimenti'}${!par&&closures.length?` e ${closures.length} ${closures.length===1?'chiusura':'chiusure'}`:''}">${main}${event}</summary><div class="month-events">${monthEventsHTML(moves,closures)}</div></details>`;
   }).join('');
   $('forecastChart').querySelectorAll('details[data-month]').forEach(el=>el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expandedMonths.add(el.dataset.month);else expandedMonths.delete(el.dataset.month);}));
 
